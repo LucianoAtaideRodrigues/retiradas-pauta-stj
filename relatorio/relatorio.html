@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Retiradas de pauta nas sessões virtuais do STJ – Trabalho final</title>
+<style>
+  @page { size: A4; margin: 2.2cm 2.2cm 2.4cm 2.2cm; }
+  body { font-family: "Georgia", "Times New Roman", serif; font-size: 11pt; line-height: 1.5; color: #191919; }
+  h1 { font-size: 17pt; line-height: 1.25; margin: 0 0 4pt; }
+  h2 { font-size: 12.5pt; margin: 18pt 0 6pt; }
+  h3 { font-size: 11pt; margin: 12pt 0 4pt; }
+  p { margin: 0 0 8pt; text-align: justify; }
+  .sub { color: #555; font-size: 10.5pt; margin-bottom: 14pt; }
+  .ident { border-top: 1px solid #bbb; border-bottom: 1px solid #bbb; padding: 6pt 0; margin: 10pt 0 16pt; font-size: 10pt; }
+  .ident td { padding: 1pt 10pt 1pt 0; vertical-align: top; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; background: #f3f3f3; padding: 0 2pt; }
+  table.dados { page-break-inside: avoid; border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: 6pt 0 4pt; }
+  table.dados th, table.dados td { border-bottom: 1px solid #ddd; padding: 3pt 6pt; text-align: right; }
+  table.dados th:first-child, table.dados td:first-child { text-align: left; }
+  table.dados thead th { border-bottom: 1.5px solid #555; }
+  .fonte { font-size: 8.5pt; color: #555; margin-bottom: 12pt; }
+  figure { margin: 8pt 0 12pt; page-break-inside: avoid; }
+  figure img { width: 100%; }
+  figcaption { font-size: 9pt; color: #444; margin-top: 3pt; }
+  ol.etapas li, ul li { margin-bottom: 3pt; }
+  .quebra { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<h1>Retiradas de pauta nas sessões virtuais do STJ: um programa em Python para coleta, cruzamento e análise de dados abertos</h1>
+<div class="sub">Trabalho final da disciplina de Ciência de Dados</div>
+
+<table class="ident">
+  <tr><td><b>Aluno</b></td><td>Luciano Ataíde Rodrigues</td></tr>
+  <tr><td><b>Curso</b></td><td>Mestrado Profissional em Direito, Regulação e Políticas Públicas (UnB)</td></tr>
+  <tr><td><b>Formato</b></td><td>Programa em Python voltado à coleta e organização de dados, acompanhado de análise dos resultados de três rodadas completas</td></tr>
+  <tr><td><b>Repositório</b></td><td>https://github.com/LucianoAtaideRodrigues/retiradas-pauta-stj</td></tr>
+  <tr><td><b>Autoria</b></td><td>Trabalho individual</td></tr>
+</table>
+
+<h2>1. Pergunta</h2>
+
+<p>O julgamento em sessão virtual tornou-se o modo ordinário de decisão colegiada no STJ, sobretudo para agravos internos e embargos de declaração. O processo é incluído em pauta, os votos são lançados em ambiente eletrônico ao longo de uma janela de dias e, salvo destaque, pedido de vista ou retirada, o resultado é proclamado ao fim da sessão. As saídas de pauta são o ponto em que esse fluxo se interrompe, e por isso interessam a quem estuda o funcionamento real do colegiado: revelam onde o julgamento automático encontra resistência, seja do relator, de outro integrante da turma ou das partes.</p>
+
+<p>A pergunta que o programa responde é empírica e delimitada: <i>dos processos julgados em sessão virtual por um órgão do STJ em determinado mês, quais tinham saído de pauta antes (retirada, adiamento, pedido de vista ou nova inclusão em pauta) dentro do ciclo do recurso julgado?</i> Nenhuma base pública traz essa informação pronta. O acórdão não costuma registrar a trajetória que o precedeu, e o sistema de andamentos do CNJ identifica o processo por um número diferente daquele usado pelo STJ. A resposta exige, portanto, coletar e cruzar quatro conjuntos de dados que não foram desenhados para conversar entre si.</p>
+
+<h2>2. Fontes e método</h2>
+
+<p>O programa usa apenas dados públicos: os espelhos de acórdãos, as íntegras do Diário da Justiça eletrônico, as atas de distribuição e o acervo em tramitação, todos no Portal de Dados Abertos do STJ (API CKAN), e a API pública do DataJud, mantida pelo CNJ, que devolve os movimentos processuais codificados segundo a Tabela Processual Unificada (TPU). O código está dividido em seis etapas, cada uma num arquivo próprio, e o <code>main.py</code> as executa em sequência.</p>
+
+<ol class="etapas">
+  <li><b>Espelhos</b> (<code>etapa1_espelhos.py</code>). Baixa os arquivos JSON mensais de espelhos do órgão escolhido. Como o STJ nomeia cada arquivo pela data de extração, e não pela data do julgamento, o programa lê o mês pedido e os dois seguintes.</li>
+  <li><b>Filtro de sessão virtual</b> (<code>etapa2_virtuais.py</code>). Uma expressão regular procura no campo de decisão o trecho "Sessão Virtual de dd/mm/aaaa a dd/mm/aaaa" e extrai as duas datas.</li>
+  <li><b>Menções no texto</b> (<code>etapa3_mencoes.py</code>). Procura no acórdão termos como retirada de pauta, pedido de vista, adiamento e oposição ao julgamento virtual.</li>
+  <li><b>Número CNJ</b> (<code>etapa4_numero_cnj.py</code>). O espelho traz o número de registro do STJ; o DataJud usa a numeração única do CNJ. O programa faz a ponte cruzando três bases: as íntegras do DJe fornecem a data de distribuição, as atas de distribuição associam registro e número CNJ, e o acervo em tramitação cobre os processos ainda ativos.</li>
+  <li><b>Andamentos</b> (<code>etapa5_datajud.py</code>). Consulta o DataJud em lotes de 50 processos, com nova tentativa automática e cache em disco.</li>
+  <li><b>Trajetória</b> (<code>etapa6_trajetoria.py</code>). Isola o ciclo do recurso julgado e aplica a regra de marcação, gravando a planilha final.</li>
+</ol>
+
+<p>A etapa 6 concentra a principal decisão metodológica. O DataJud reúne sob o mesmo número CNJ todos os recursos que o processo teve no STJ, de modo que uma retirada de pauta do agravo interno julgado meses antes apareceria, sem tratamento, como se fosse do embargo de declaração julgado na sessão em exame. Para evitar esse falso positivo, o programa considera apenas os movimentos posteriores ao último julgamento anterior à sessão (qualquer movimento do ramo 193 da TPU, baixada automaticamente do CNJ) e limitados a 365 dias antes do fim da sessão. Dentro desse ciclo, o processo é marcado quando há retirada de pauta (códigos 12309 ou 897), adiamento (12106), pedido de vista (12204) ou inclusões em pauta (417) em dois ou mais dias distintos. Inclusões no mesmo dia contam uma só vez, porque costumam corresponder a recursos diferentes do mesmo processo na mesma pauta.</p>
+
+<p>A análise apresentada a seguir foi feita pelo script <code>analise_resultados.py</code>, que lê as planilhas, remove registros repetidos e gera as tabelas e figuras deste relatório.</p>
+
+<h2>3. Resultados</h2>
+
+<p>O programa foi executado sem limite de processos em três rodadas: Quarta Turma em março de 2025 e Terceira Turma em junho e outubro de 2026. A Tabela 1 resume o percurso dos dados em cada uma.</p>
+
+<table class="dados">
+  <thead>
+    <tr><th></th><th>4ª Turma<br>mar/2025</th><th>3ª Turma<br>jun/2026</th><th>3ª Turma<br>out/2026</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Acórdãos em sessão virtual (após remover repetidos)</td><td>493</td><td>5.446</td><td>2.198</td></tr>
+    <tr><td>Registros repetidos removidos</td><td>5</td><td>44</td><td>44</td></tr>
+    <tr><td>Com número CNJ identificado</td><td>324</td><td>3.812</td><td>2.134</td></tr>
+    <tr><td>Com andamentos no DataJud</td><td>324</td><td>3.743</td><td>1.942</td></tr>
+    <tr><td><b>Saíram de pauta no ciclo do recurso</b></td><td><b>18</b></td><td><b>33</b></td><td><b>22</b></td></tr>
+    <tr><td>Taxa sobre os processos com andamentos</td><td>5,6%</td><td>0,9%</td><td>1,1%</td></tr>
+    <tr><td>&nbsp;&nbsp;com movimento de retirada</td><td>17</td><td>25</td><td>16</td></tr>
+    <tr><td>&nbsp;&nbsp;só com nova inclusão em pauta</td><td>1</td><td>8</td><td>6</td></tr>
+    <tr><td>&nbsp;&nbsp;com adiamento ou vista</td><td>0</td><td>0</td><td>0</td></tr>
+    <tr><td>Acórdãos que mencionam a saída de pauta no texto</td><td>0</td><td>10</td><td>3</td></tr>
+  </tbody>
+</table>
+<div class="fonte">Tabela 1. Fonte: elaboração própria a partir dos Dados Abertos do STJ e da API pública do DataJud.</div>
+
+<h3>3.1 A cobertura depende da idade do processo</h3>
+
+<p>O gargalo do programa está na etapa 4. Em março de 2025 e junho de 2026, cerca de um terço dos acórdãos ficou sem número CNJ (Figura 1). A causa principal é estrutural: as atas de distribuição publicadas pelo STJ começam em 30/06/2023, de modo que processos distribuídos antes dessa data só são encontrados se ainda constarem do acervo em tramitação. Na Quarta Turma, 117 dos 493 acórdãos estavam nessa situação. Em junho de 2026 aparece um segundo problema, com 919 processos cuja data de distribuição foi localizada nas íntegras, mas que não constam da ata correspondente. A rodada de outubro de 2026 alcançou 97% de identificação porque foi executada pouco depois das sessões, quando quase todos os processos ainda figuravam no acervo em tramitação. A lição prática é que o programa rende mais quando rodado logo após o mês de interesse.</p>
+
+<figure>
+  <img src="figuras/fig1_cobertura.png" alt="Gráfico de barras com a cobertura de cada etapa por rodada">
+  <figcaption>Figura 1. Percentual dos acórdãos de cada rodada que chega a cada etapa do programa.</figcaption>
+</figure>
+
+<h3>3.2 As saídas de pauta são raras e quase invisíveis no acórdão</h3>
+
+<p>Entre os processos com andamentos, a proporção que saiu de pauta no ciclo do recurso ficou entre 0,9% e 5,6%. Em todos os casos marcados a evidência veio de movimento de retirada ou de reinclusão em pauta; os códigos de adiamento e de pedido de vista não apareceram nenhuma vez nas três rodadas. Isso pode significar que esses eventos não ocorrem no ambiente virtual, mas também que o STJ os registra no DataJud sob outro código, e a questão fica em aberto para verificação manual.</p>
+
+<p>O achado mais nítido diz respeito ao texto do acórdão. Dos 73 processos marcados, só um traz no próprio acórdão alguma menção à saída de pauta. A trajetória que precede o julgamento, portanto, não está no documento que a pesquisa jurisprudencial costuma usar como fonte, e só pode ser reconstruída a partir dos andamentos. Esse resultado justificou, no desenho do programa, as etapas 4 a 6.</p>
+
+<h3>3.3 Concentração por relator e retiradas em bloco</h3>
+
+<p>A distribuição por relator (Figura 2) mostra uma diferença marcante na Quarta Turma: 12 dos 18 processos marcados eram da relatoria do Min. Marco Buzzi, o que corresponde a 11,5% dos seus processos com andamentos, contra no máximo 5,7% entre os demais. A leitura das datas sugere a explicação: dez dessas retiradas ocorreram em apenas dois dias (04/02/2025 e 11/02/2025), o que indica retirada em bloco em vez de decisões tomadas caso a caso. A causa (uma reorganização da pauta do gabinete, por exemplo) é hipótese que só a leitura das certidões na consulta processual pode confirmar. Na Terceira Turma, em junho de 2026, quatro das seis retiradas de processos da Min. Daniela Teixeira também se concentram num único dia (28/04/2026). As taxas por relator devem ser lidas com cautela, porque os denominadores são pequenos e, em outubro de 2026, a rodada traz apenas 4 processos da Min. Nancy Andrighi e 71 do Min. Moura Ribeiro, sinal de que os espelhos desse mês ainda não estavam completos quando o programa foi executado.</p>
+
+<figure>
+  <img src="figuras/fig2_relatores.png" alt="Gráfico de barras horizontais com a taxa de saída de pauta por relator em cada rodada">
+  <figcaption>Figura 2. Proporção de processos com andamentos que saiu de pauta, por relator. Relatores com menos de 20 processos foram omitidos.</figcaption>
+</figure>
+
+<p>O intervalo entre a última retirada e o início da sessão em que o processo foi julgado teve mediana de 35 dias na Quarta Turma e de cerca de 50 dias na Terceira Turma, com casos que chegam a quase um ano. Num caso de outubro de 2026 a retirada é datada de um dia depois do início da sessão em que houve julgamento, o que só pode ser esclarecido pela consulta processual do STJ, cujo link o programa grava para cada processo.</p>
+
+<h2>4. Limitações</h2>
+
+<p>Os resultados são um retrato do que os dados públicos permitem ver, e quatro limites condicionam a leitura. O primeiro é a perda de cobertura na conversão para o número CNJ, já descrita. O segundo decorre de o DataJud agrupar todos os recursos do processo sob um único número: a regra do ciclo reduz, mas não elimina, o risco de atribuir ao recurso julgado um evento de outro recurso, e por isso os casos marcados precisam de conferência manual. O terceiro é que o movimento de inclusão em pauta (417) não informa se a pauta era virtual ou presencial, e o movimento de retirada não informa quem a pediu nem por quê; o texto da certidão correspondente não está no DataJud. O quarto é um viés de seleção inerente à fonte: o espelho de acórdão só existe para processos julgados, de modo que um processo retirado da sessão virtual e ainda não julgado não aparece na base.</p>
+
+<p>Durante a análise apareceu ainda um problema de qualidade dos próprios dados: o mesmo acórdão pode constar de dois arquivos mensais de espelhos, o que gerou entre 5 e 44 linhas repetidas por rodada. O script de análise remove essas repetições pela combinação de número de registro, classe e data da sessão; a correção definitiva deve ser feita na etapa 2 do programa.</p>
+
+<h2>5. Habilidades da disciplina mobilizadas</h2>
+
+<p>O trabalho é, ao mesmo tempo, um programa de coleta e organização de dados e uma análise exploratória dos resultados. As habilidades trabalhadas na disciplina aparecem nos pontos indicados abaixo.</p>
+
+<ul>
+  <li><b>Coleta automatizada por API.</b> Consulta ao catálogo CKAN dos Dados Abertos do STJ e à API do DataJud, com autenticação por chave pública, envio em lotes, nova tentativa em caso de falha e cache em disco (<code>utils.py</code>, <code>etapa1_espelhos.py</code>, <code>etapa5_datajud.py</code>).</li>
+  <li><b>Leitura de formatos variados.</b> JSON dos espelhos, das atas, das íntegras e do DataJud, JSON compactado (gzip) do acervo em tramitação e CSV da TPU (etapas 1, 4 e 6). Das atas e íntegras, o programa guarda em cache só o par registro e valor, sem os nomes das partes.</li>
+  <li><b>Expressões regulares para extrair dados de texto jurídico.</b> Identificação da sessão virtual e de suas datas e busca de menções a retirada, vista e adiamento (<code>etapa2_virtuais.py</code>, <code>etapa3_mencoes.py</code>).</li>
+  <li><b>Organização e cruzamento de bases com pandas.</b> Junção de quatro fontes por chaves diferentes (registro STJ, data de distribuição, número CNJ), filtros, agrupamentos e remoção de duplicatas (<code>etapa4_numero_cnj.py</code>, <code>etapa6_trajetoria.py</code>, <code>analise_resultados.py</code>).</li>
+  <li><b>Tradução de um conceito jurídico em regra operacional.</b> A noção de "saiu de pauta" foi convertida em critério verificável sobre códigos da TPU, com a delimitação do ciclo do recurso para evitar falsos positivos (<code>etapa6_trajetoria.py</code>, <code>config.py</code>).</li>
+  <li><b>Análise descritiva e visualização.</b> Tabelas de frequência, taxas por grupo e gráficos (<code>analise_resultados.py</code> e Seção 3).</li>
+  <li><b>Reprodutibilidade e documentação.</b> Parâmetros concentrados em <code>config.py</code>, código dividido em etapas, README com instruções de instalação e uso e notebook (<code>apresentacao.ipynb</code>) que executa as etapas uma a uma.</li>
+  <li><b>Avaliação crítica da fonte.</b> Identificação dos limites de cobertura, do agrupamento de recursos no DataJud, da duplicação de espelhos e do viés de seleção (Seção 4).</li>
+</ul>
+
+<h2>6. Próximos passos</h2>
+
+<p>Três desdobramentos ampliariam o alcance da pesquisa. A conferência manual dos 73 processos marcados, na consulta processual do STJ, permitiria medir a taxa de acerto da regra e classificar os motivos das retiradas. Um pedido pela Lei de Acesso à Informação poderia obter a autoria dos destaques e dos pedidos de retirada, dado que não está publicado. Por fim, rodar o programa para todos os órgãos julgadores e para uma série de meses permitiria passar do retrato à série histórica e testar se as retiradas em bloco são episódicas ou recorrentes.</p>
+
+<h2>Fontes de dados</h2>
+<p class="fonte" style="font-size:9pt; text-align:left">
+STJ. Portal de Dados Abertos: espelhos de acórdãos; íntegras de decisões terminativas e acórdãos do Diário da Justiça; atas de distribuição; acervo em tramitação. Disponível em: https://dadosabertos.web.stj.jus.br.<br>
+CNJ. API pública do DataJud. Disponível em: https://datajud-wiki.cnj.jus.br/api-publica/.<br>
+CNJ. Sistema de Gestão de Tabelas Processuais Unificadas (movimentos). Disponível em: https://www.cnj.jus.br/sgt/consulta_publica_movimentos.php; arquivo CSV em https://dpj.cnj.jus.br/sgt/api/v1.0/movimentos.csv.<br>
+STJ. Consulta processual. Disponível em: https://processo.stj.jus.br/processo/pesquisa/.
+</p>
+
+</body>
+</html>

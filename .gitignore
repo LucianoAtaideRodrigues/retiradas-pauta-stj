@@ -1,0 +1,13 @@
+# Ambiente e cache do Python
+.venv/
+venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# Downloads (o programa refaz ao rodar)
+dados/*
+!dados/tpu_movimentos.csv
+
+# Planilhas: só as rodadas completas usadas no relatório entram no repositório
+resultados/*
+!resultados/*_completo.xlsx
